@@ -1,0 +1,11 @@
+export const STEP = 1 / 60;
+export const WIDTH = 1280;
+export const HEIGHT = 720;
+export const FIELD = { left: 38, right: 1242, top: 263, bottom: 621 };
+export const CYCLE = 76;
+export const NIGHT_START = 48;
+export const NIGHT_END = 70;
+export const FIRE_RADIUS = 132;
+export const REACH = 73;
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
