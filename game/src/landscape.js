@@ -3,8 +3,8 @@ import { seededRandom } from './world.js';
 import { shape, oval, line, glow } from './art.js';
 
 const SKY = {
-  Day: ['#447d86', '#f4ce92'], Dusk: ['#3f4b69', '#d98d70'],
-  Night: ['#101a38', '#3e5675'], Dawn: ['#414a70', '#f0a384'],
+  Day: ['#378994', '#ffe2a3'], Dusk: ['#3f4b69', '#d98d70'],
+  Night: ['#0b1639', '#415d90'], Dawn: ['#414a70', '#f0a384'],
 };
 
 function pineSilhouette(ctx, x, floor, height, width, color) {
@@ -98,7 +98,7 @@ function bakeClearing(seed) {
   const random = seededRandom(seed + 2693);
   const ground = ctx.createLinearGradient(0, 225, 0, 720);
   ground.addColorStop(0, '#557c5e');
-  ground.addColorStop(.55, '#739169');
+  ground.addColorStop(.55, '#a2a56b');
   ground.addColorStop(1, '#3d6351');
   shape(ctx, ground, [[0,249],[121,236],[270,243],[351,228],[472,244],[621,233],[756,246],[971,229],[1280,247],[1280,720],[0,720]]);
   const creek = 'M 837 236 C 797 290 1135 269 1056 405 S 1120 558 1285 619';
@@ -114,7 +114,7 @@ function bakeClearing(seed) {
   ribbon(ctx, '#518f88', 43, creek);
   ribbon(ctx, '#79a67d', 2, 'M 855 246 C 869 276 1116 280 1061 369 S 1032 512 1148 561');
   ribbon(ctx, '#adb0876d', 70, path);
-  ribbon(ctx, '#c1b58348', 46, path);
+  ribbon(ctx, '#e2c68a69', 46, path);
   ribbon(ctx, '#c4b58b64', 14, 'M 273 583 C 428 522 434 407 583 416 S 792 508 987 594');
   for (let i = 0; i < 4900; i += 1) {
     const x = random()*WIDTH;
@@ -156,7 +156,7 @@ export function drawWeather(ctx, world) {
     const x = (random()*1600 + world.time * (8 + i%3)) % 1600 - 160;
     const y = 217 + random()*396;
     glow(ctx, x, y, 96 + random()*135, '#cadae9',
-      world.phase === 'Dawn' ? .17 : .035 + world.rain*.05, .10);
+      world.phase === 'Dawn' ? .24 : .035 + world.rain*.05, .10);
   }
   if (world.rain < .06) return;
   ctx.beginPath();

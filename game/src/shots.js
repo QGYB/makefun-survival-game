@@ -10,11 +10,21 @@ const route = [
 
 export function stageShot(name, state, advance) {
   const { world, player } = state;
-  const finish = { day: 22.4, craft: 28.3, night: 56.3, dawn: 72.9 }[name] ?? 22.4;
-  // The cover ends with a fresh berry pickup. The other routes stay at the fire through dawn.
-  const plan = route.concat({ x: 785, y: 454, slot: 3, wait: name === 'craft' ? 27.8 : 0 }, name === 'day'
-    ? [{ x: 640, y: 418, wait: 21.9 }, { node: 2, count: 1 }]
-    : [{ x: 744, y: 486, wait: 27 }, { x: 744, y: 484, slot: name === 'craft' ? 0 : 1 }]);
+  const finish = { day: 22.4, craft: 42.2, night: 55.7, dawn: 75.25 }[name] ?? 22.4;
+  // Each replay gathers and pays for its camp through the regular control loop.
+  const plan = route.concat({ x: 818, y: 438, slot: 3, wait: name === 'craft' ? 41.1 : 0 });
+  if (name === 'day') {
+    plan.push({ x: 640, y: 418, wait: 21.9 }, { node: 2, count: 1 });
+  } else if (name === 'craft') {
+    plan.push({ x: 722, y: 390 });
+  } else {
+    plan.push({ x: 749, y: 467, wait: 27, slot: 1 });
+    if (name === 'dawn') {
+      plan.push({ x: 749, y: 467, wait: 74.4 }, { x: 640, y: 442 });
+    } else {
+      plan.push({ x: 685, y: 465, wait: 53.5 }, { x: 574, y: 465, slot: 5 });
+    }
+  }
   let index = 0;
   let hits = 0;
   while (world.time + STEP / 2 < finish && player.health > 0) {

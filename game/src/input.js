@@ -5,7 +5,7 @@ export function createInput(canvas, activate) {
   const presses = [];
   let pointer = null;
   let clicking = false;
-  const supported = /^(Key[WASDPM]|Arrow(Left|Right|Up|Down)|Digit[1-4]|Space|Enter|Escape)$/;
+  const supported = /^(Key[WASDPM]|Arrow(Left|Right|Up|Down)|Digit[1-5]|Space|Enter|Escape)$/;
   window.addEventListener('keydown', event => {
     if (!supported.test(event.code)) return;
     event.preventDefault();

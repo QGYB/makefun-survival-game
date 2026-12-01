@@ -1,5 +1,6 @@
 import { FIRE_RADIUS, REACH, distance } from './config.js';
 import { announce, burst } from './world.js';
+import { lightTorch } from './torch.js';
 import { eatBerries } from './player.js';
 
 export const RECIPES = {
@@ -12,9 +13,10 @@ export function pickTarget(world, point) {
   let best = Infinity;
   for (const target of [...world.nodes, ...world.wolves]) {
     if (target.stock === 0 || target.health === 0) continue;
-    const lift = target.kind === 'wood' ? 46 : target.kind === 'wolf' ? 9 : 12;
-    const gap = Math.hypot(target.x - point.x, target.y - lift - point.y);
-    if (gap < (target.kind === 'wood' ? 62 : 32) && gap < best) {
+    const wolf = target.kind === 'wolf';
+    const lift = target.kind === 'wood' ? 46 : wolf ? 23 : 12;
+    const gap = Math.hypot((target.x - point.x) / (wolf ? 1.65 : 1), target.y - lift - point.y);
+    if (gap < (target.kind === 'wood' ? 62 : 34) && gap < best) {
       selection = target;
       best = gap;
     }
@@ -35,7 +37,7 @@ export function interact(world, player, target, sound) {
     target.health -= 1;
     target.recoilUntil = world.time + 0.55;
     target.flashUntil = world.time + 0.19;
-    burst(world, target.x, target.y - 19, target.health ? 'Strike' : 'Pack driven back', '#f2dcac');
+    burst(world, target.x, target.y - 19, target.health ? 'Strike' : 'Wolf driven back', '#f2dcac');
     sound('strike');
     return;
   }
@@ -44,7 +46,9 @@ export function interact(world, player, target, sound) {
   if (!target.stock) target.depletedAt = world.time;
   player.bag[target.kind] += quantity;
   player.gathered += quantity;
-  burst(world, target.x, target.y - (target.kind === 'wood' ? 54 : 28), '+' + quantity + ' ' + target.kind, '#ffe3a8');
+  const label = target.kind === 'berries' ? 'berry' : target.kind;
+  burst(world, target.x, target.y - (target.kind === 'wood' ? 68 : 48), '+' + quantity + ' ' + label, '#ffe3a8');
+  if (target.kind === 'berries') announce(world, 'Press 1 to eat a berry', 2.1);
   sound(target.kind);
 }
 
@@ -54,6 +58,11 @@ export function useSlot(slot, world, player, sound) {
     else announce(world, 'Gather berries from the red shrubs');
     return;
   }
+  if (slot === 5) {
+    if (lightTorch(player, world)) sound('fire');
+    return;
+  }
+  if (slot !== 2 && slot !== 3 && slot !== 4) return;
   const nearFire = world.fires.find(fire => distance(fire, player) < 67);
   if (slot === 4) {
     if (nearFire && player.bag.wood) {
@@ -80,7 +89,7 @@ export function useSlot(slot, world, player, sound) {
   if (kind === 'fire') world.fires.push({ ...structure, fuel: 42 });
   else world.shelters.push(structure);
   announce(world, name + ' built');
-  burst(world, structure.x, structure.y - 45, name + ' built', '#ffe3a8');
+  burst(world, structure.x, structure.y - 96, name + ' built', '#ffe3a8');
   sound('fire');
 }
 

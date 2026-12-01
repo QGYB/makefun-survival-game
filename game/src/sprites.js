@@ -69,6 +69,7 @@ function drawShrub(ctx, node) {
 }
 
 function drawWayfarer(ctx, player, time) {
+  ctx.scale(1.45, 1.45);
   const step = player.moving ? Math.sin(time*20)*4 : 0;
   const bob = player.moving ? Math.abs(step)*.45 : 0;
   shadow(ctx, 23, 8);
@@ -76,10 +77,10 @@ function drawWayfarer(ctx, player, time) {
   line(ctx, '#23313a', 7, [[-7,-14],[-8,-4+step],[-9,0+step],[-4,0+step]]);
   line(ctx, '#283a40', 7, [[6,-15],[7,-5-step],[9,-1-step],[14,-1-step]]);
   ctx.translate(0,-bob);
-  shape(ctx, player.hurtUntil > time+.85 ? '#e89776' : '#af563d',
+  shape(ctx, player.hurtUntil > time+.85 ? '#e89776' : '#d45b39',
     [[-15,-34],[-5,-47],[9,-44],[17,-32],[16,-19],[14,-13],[4,-10],[-5,-14],[-17,-12],[-12,-23]], '#392e34', 2);
   shape(ctx, '#693842', [[-14,-32],[-7,-31],[-5,-19],[9,-13],[4,-10],[-5,-14],[-17,-12],[-12,-23]]);
-  shape(ctx, '#da8354', [[-15,-34],[-5,-47],[9,-44],[17,-32],[9,-27],[-1,-29]]);
+  shape(ctx, '#ffab62', [[-15,-34],[-5,-47],[9,-44],[17,-32],[9,-27],[-1,-29]]);
   shape(ctx, '#f1c48a', [[1,-39],[9,-39],[15,-34],[11,-30],[3,-32]]);
   oval(ctx, 9, -35, 1.15, 1.4, '#3a3232');
   line(ctx, '#f1a766', 1.6, [[-15,-33],[-6,-45],[7,-43]]);
@@ -90,9 +91,17 @@ function drawWayfarer(ctx, player, time) {
   glow(ctx, 25, -14, 19, '#ffb54a', .68);
   shape(ctx, '#ffc776', [[21,-20],[30,-20],[32,-9],[20,-9]], '#543a36', 1.6);
   line(ctx, '#fff1ab', 2, [[24,-17],[24,-12],[27,-12]]);
+  if (player.torchUntil > time) {
+    line(ctx, '#743f27', 5, [[19,-22],[34,-43]]);
+    glow(ctx, 35, -47, 32, '#ff982e', .83);
+    const flicker = Math.sin(time*23)*4;
+    shape(ctx, '#ff8b3b', [[32,-43],[28,-53],[34,-51],[35,-67+flicker],[43,-53],[40,-45]]);
+    shape(ctx, '#fff2a0', [[34,-44],[32,-52],[37,-58],[40,-51],[38,-44]]);
+  }
 }
 
 function drawFire(ctx, fire, time) {
+  ctx.scale(1.27, 1.27);
   shadow(ctx, 29, 11);
   for (let i = 0; i < 11; i += 1) {
     const a = i*Math.PI*2/11;
@@ -123,6 +132,7 @@ function drawFire(ctx, fire, time) {
 }
 
 function drawShelter(ctx) {
+  ctx.scale(1.12, 1.12);
   shadow(ctx, 63, 17);
   shape(ctx, '#553b32', [[-50,4],[-49,-36],[-12,-71],[48,-50],[53,3],[7,12]], '#2a3531', 2);
   shape(ctx, '#242d2b', [[-39,3],[-26,-37],[6,-59],[28,6],[8,12]], '#734e39', 2);
@@ -151,6 +161,7 @@ function drawShelter(ctx) {
 }
 
 function drawWolf(ctx, wolf, time) {
+  ctx.scale(1.27, 1.24);
   const stride = Math.sin(time*15 + wolf.gait)*5;
   shadow(ctx, 30, 7);
   ctx.scale(wolf.facing, 1);
@@ -165,8 +176,8 @@ function drawWolf(ctx, wolf, time) {
   shape(ctx, '#798ba6', [[13,-26],[15,-38],[22,-30],[29,-37],[30,-26],[35,-20],[43,-17],[42,-12],[31,-9],[21,-15]], '#29374c', 1.7);
   shape(ctx, '#abb4c2', [[25,-18],[42,-16],[42,-12],[31,-9],[23,-13]]);
   line(ctx, '#c5cada', 1, [[16,-36],[20,-27],[27,-25]]);
-  glow(ctx, 28,-22, 8, '#ffa454', .45);
-  oval(ctx, 28,-22, 2.8,1.45,'#ffb761');
+  glow(ctx, 28,-22, 8, '#ff524b', .55);
+  oval(ctx, 28,-22, 2.8,1.45,'#ff7267');
   oval(ctx, 42,-16, 2.7,2,'#263043');
 }
 

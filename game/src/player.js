@@ -4,7 +4,7 @@ import { burst } from './world.js';
 export function createPlayer() {
   return {
     x: 617, y: 449, health: 100, hunger: 79, bag: { wood: 0, stone: 0, berries: 0 },
-    facing: 1, moving: false, readyAt: 0, hurtUntil: 0, swing: null, gathered: 0,
+    facing: 1, moving: false, readyAt: 0, hurtUntil: 0, swing: null, gathered: 0, torchUntil: 0,
   };
 }
 
