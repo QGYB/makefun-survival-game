@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="An offline woodland survival game. Keep the fire alive through three nights.">
-<link rel="icon" href="data:,">
-<title>Emberfall Vale</title>
-<style>
-*{box-sizing:border-box} body{margin:0;background:#101921;display:grid;place-items:center;height:100dvh;overflow:hidden}
-canvas{display:block;width:min(100vw,177.7778dvh);height:auto;aspect-ratio:16/9;cursor:crosshair}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="A woodland survival game through three stormbound nights.">
+  <link rel="icon" href="data:,">
+  <title>Emberfall Vale</title>
+  <style>
+    body { margin: 0; background: #101919; display: grid; place-items: center; height: 100dvh; overflow: hidden }
+    canvas { display: block; width: min(100vw, 177.7778dvh); height: auto; cursor: crosshair; touch-action: none }
+  </style>
 </head>
 <body>
-<canvas id="vale" width="1280" height="720" aria-label="Emberfall Vale. Move with WASD or arrows. Click to gather or strike. Keys 1 through 5 use supplies."></canvas>
-<script type="module" src="./src/main.js"></script>
+  <canvas id="vale" width="1280" height="720" aria-label="Emberfall Vale. Space to start, WASD or arrows to move, click to gather or strike, keys 1 to 8 for actions."></canvas>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
