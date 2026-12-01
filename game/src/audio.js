@@ -1,42 +1,38 @@
-const VOICES = {
-  wood: [[178, 56, 0.13, 'triangle'], [86, 44, 0.2, 'sine']],
-  stone: [[650, 190, 0.12, 'triangle'], [1210, 520, 0.07, 'sine']],
-  berries: [[520, 780, 0.12, 'sine'], [900, 1040, 0.19, 'sine']],
-  fire: [[130, 240, 0.29, 'triangle'], [330, 510, 0.36, 'sine']],
-  strike: [[260, 77, 0.19, 'triangle']],
-  hurt: [[101, 42, 0.27, 'sawtooth']],
-  howl: [[206, 327, 0.82, 'triangle'], [413, 654, 0.7, 'sine']],
-  dawn: [[392, 393, 0.55, 'sine'], [587, 589, 0.8, 'sine']],
+const sounds = {
+  wood: [138, 59, .12, 'triangle'], stone: [440, 132, .09, 'triangle'],
+  berries: [520, 720, .15, 'sine'], herbs: [630, 970, .22, 'sine'],
+  salve: [380, 950, .42, 'sine'], build: [190, 390, .22, 'triangle'],
+  hurt: [135, 74, .22, 'triangle'], strike: [235, 66, .14, 'sawtooth'],
+  snap: [430, 52, .23, 'square'], windup: [76, 132, .28, 'sawtooth'],
+  charge: [148, 47, .38, 'triangle'], howl: [268, 188, .72, 'sine'],
+  thunder: [72, 31, .8, 'triangle'], dawn: [392, 790, .64, 'sine'],
 };
 
 export function createAudio() {
   let context;
-  let muted = false;
-  return {
-    get muted() { return muted; },
-    unlock() {
+  const audio = {
+    muted: false,
+    wake() {
       if (!window.AudioContext) return;
       context ??= new AudioContext();
-      if (context.state === 'suspended') void context.resume().catch(() => {});
+      if (context.state === 'suspended') context.resume().catch(() => {});
     },
-    toggle() { muted = !muted; },
     play(name) {
-      if (!context || muted || context.state !== 'running') return;
-      for (const [from, to, duration, type] of VOICES[name]) {
-        const start = context.currentTime;
-        const oscillator = context.createOscillator();
-        const volume = context.createGain();
-        oscillator.type = type;
-        oscillator.frequency.setValueAtTime(from, start);
-        oscillator.frequency.exponentialRampToValueAtTime(to, start + duration);
-        volume.gain.setValueAtTime(0.001, start);
-        volume.gain.exponentialRampToValueAtTime(type === 'sine' ? 0.043 : 0.065, start + 0.022);
-        volume.gain.exponentialRampToValueAtTime(0.001, start + duration);
-        oscillator.connect(volume).connect(context.destination);
-        oscillator.start(start);
-        oscillator.stop(start + duration);
-        oscillator.onended = () => { oscillator.disconnect(); volume.disconnect(); };
-      }
+      if (!context || audio.muted || !sounds[name] || context.state !== 'running') return;
+      const [start, end, duration, wave] = sounds[name];
+      const time = context.currentTime;
+      const tone = context.createOscillator();
+      const envelope = context.createGain();
+      tone.type = wave;
+      tone.frequency.setValueAtTime(start, time);
+      tone.frequency.exponentialRampToValueAtTime(end, time + duration);
+      envelope.gain.setValueAtTime(.001, time);
+      envelope.gain.exponentialRampToValueAtTime(.08, time + .018);
+      envelope.gain.exponentialRampToValueAtTime(.001, time + duration);
+      tone.connect(envelope).connect(context.destination);
+      tone.start(time);
+      tone.stop(time + duration);
     },
   };
+  return audio;
 }

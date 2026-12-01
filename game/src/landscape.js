@@ -1,172 +1,157 @@
-import { WIDTH, HEIGHT, CYCLE } from './config.js';
-import { seededRandom } from './world.js';
-import { shape, oval, line, glow } from './art.js';
+import { WIDTH, HEIGHT, randomStream } from './config.js';
+import { ellipse, glow, gradient, polygon, stroke } from './art.js';
 
-const SKY = {
-  Day: ['#378994', '#ffe2a3'], Dusk: ['#3f4b69', '#d98d70'],
-  Night: ['#0b1639', '#415d90'], Dawn: ['#414a70', '#f0a384'],
+const skies = {
+  day: ['#537a85', '#91b5a7', '#f8dca3'],
+  dusk: ['#474b66', '#be736b', '#ffc37b'],
+  night: ['#151c3b', '#33486b', '#718299'],
+  dawn: ['#536988', '#a98991', '#ffca91'],
 };
 
-function pineSilhouette(ctx, x, floor, height, width, color) {
-  shape(ctx, color, [[x, floor-height], [x-width*.57, floor-height*.53], [x-width*.3, floor-height*.56],
-    [x-width*.79, floor-height*.27], [x-width*.45, floor-height*.32], [x-width, floor],
-    [x+width, floor], [x+width*.49, floor-height*.30], [x+width*.75, floor-height*.26],
-    [x+width*.26, floor-height*.55], [x+width*.5, floor-height*.49]]);
-}
-
-function drawSky(ctx, world) {
-  const [zenith, horizon] = SKY[world.phase];
-  const fill = ctx.createLinearGradient(0, 0, 0, 270);
-  fill.addColorStop(0, zenith);
-  fill.addColorStop(1, horizon);
-  ctx.fillStyle = fill;
-  ctx.fillRect(0, 0, WIDTH, 300);
-  const random = seededRandom(914);
-  if (world.darkness > 0.1) {
-    for (let i = 0; i < 96; i += 1) {
-      oval(ctx, random() * WIDTH, 12 + random() * 204, 0.55 + random() * 1.12, 1, 'rgba(223,233,255,' + world.darkness * 0.73 + ')');
+function ridge(ctx, random, peaks, color, snow) {
+  const edge = [];
+  for (let index = 0; index < peaks.length - 1; index++) {
+    const [x1, y1] = peaks[index];
+    const [x2, y2] = peaks[index + 1];
+    for (let i = 0; i < 8; i++) {
+      const ratio = i / 8;
+      edge.push([x1 + (x2 - x1) * ratio, y1 + (y2 - y1) * ratio + (i ? (random() - .5) * 11 : 0)]);
     }
   }
-  const night = world.phase === 'Night';
-  const x = night ? 909 : world.phase === 'Dawn' ? 391 : 941 - (world.time % CYCLE) * 1.2;
-  const y = night ? 104 : world.phase === 'Dawn' ? 145 : 100;
-  glow(ctx, x, y, night ? 118 : 151, night ? '#819aff' : '#ffca77', night ? 0.36 : 0.62, 0.81);
-  oval(ctx, x, y, night ? 31 : 44, night ? 31 : 44, night ? '#dbe9f2' : '#fff1c1');
-  if (night) {
-    oval(ctx, x+13, y-7, 27, 27, '#263556');
-    oval(ctx, x-19, y+5, 2, 3, '#aabdd1');
-  }
-  for (let i = 0; i < 12; i += 1) {
-    const cx = random() * 1420 - 70 + Math.sin(world.time * .021 + i) * 34;
-    const cy = 70 + random() * 126;
-    const length = 35 + random() * 155;
-    shape(ctx, night ? '#c1d4e21a' : '#fff0d23a', [
-      [cx-length, cy+3], [cx-length*.41, cy-2], [cx-length*.08, cy-8], [cx+length*.26, cy-4], [cx+length, cy], [cx+length*.16, cy+5],
-    ]);
-  }
-}
-
-function drawRidgeline(ctx, random, base, amplitude, color, snow) {
-  const peaks = [[-35, base]];
-  for (let i = 0; i <= 26; i += 1) {
-    const x = i * 51 - 25;
-    const foot = base - Math.sin(i * 0.56) * amplitude * 0.22;
-    const top = foot - random() * amplitude;
-    peaks.push([x, top], [x + 27, (foot + top) / 2 + 12]);
-    if (snow && top < base - amplitude * 0.6) {
-      shape(ctx, snow, [[x, top], [x+27, (foot+top)/2+12], [x+6, top+8], [x+9, top+20]]);
-    }
-  }
-  ctx.save();
-  ctx.globalCompositeOperation = 'destination-over';
-  shape(ctx, color, [...peaks, [1340, 325], [-35, 325]]);
-  ctx.restore();
-}
-
-function drawHorizon(ctx, world) {
-  const ridges = document.createElement('canvas');
-  ridges.width = WIDTH;
-  ridges.height = 325;
-  const ridge = ridges.getContext('2d');
-  const dark = world.phase === 'Night';
-  const random = seededRandom(51568);
-  drawRidgeline(ridge, random, 253, 71, dark ? '#1b3447' : '#577b78');
-  drawRidgeline(ridge, random, 222, 102, dark ? '#263957' : '#808e84', dark ? '#72839e' : '#cbd0ab');
-  drawRidgeline(ridge, random, 192, 117, dark ? '#33435e' : '#a8a79a', dark ? '#697692' : '#e9d6b2');
-  ctx.drawImage(ridges, 0, 0);
-  for (let layer = 0; layer < 3; layer += 1) {
-    const palette = dark ? ['#294959', '#1c3848', '#183741'] : ['#749487', '#547b70', '#3b6559'];
-    for (let i = -1; i < 61; i += 1) {
-      const x = i * 22 + random() * 20;
-      const bottom = 222 + layer * 17 + Math.sin(i * .32 + layer) * 10;
-      pineSilhouette(ctx, x, bottom, 14 + random() * (29 + layer*18), 6 + random() * 9, palette[layer]);
+  edge.push(peaks.at(-1));
+  polygon(ctx, color, [...edge, [1280, 328], [0, 328]]);
+  for (let i = 1; i < peaks.length - 1; i += 2) {
+    const [x, y] = peaks[i];
+    polygon(ctx, snow, [[x - 46, y + 43], [x, y], [x + 51, y + 38],
+      [x + 22, y + 26], [x + 29, y + 47], [x + 8, y + 39], [x + 2, y + 59],
+      [x - 13, y + 31], [x - 29, y + 49]]);
+    for (let j = 0; j < 14; j++) {
+      const sx = x + (random() - .53) * 135;
+      const sy = y + 40 + random() * 102;
+      stroke(ctx, '#dcedd51b', 1, [[sx, sy], [sx + 10, sy + 7], [sx + 15, sy + 18]]);
     }
   }
 }
 
-function ribbon(ctx, shade, width, d) {
-  ctx.strokeStyle = shade;
-  ctx.lineWidth = width;
-  ctx.stroke(new Path2D(d));
+function distantPine(ctx, x, y, height, fill) {
+  const w = height * .23;
+  polygon(ctx, fill, [[x, y - height], [x + w * .55, y - height * .64],
+    [x + w * .37, y - height * .64], [x + w * .83, y - height * .29],
+    [x + w * .6, y - height * .33], [x + w, y], [x - w, y],
+    [x - w * .59, y - height * .34], [x - w * .79, y - height * .31],
+    [x - w * .37, y - height * .64], [x - w * .58, y - height * .63]]);
 }
 
-function bakeClearing(seed) {
+function river(ctx) {
+  const path = new Path2D('M 815 278 C 726 304 1335 302 1160 414 S 1074 490 1288 614');
+  for (const [color, width] of [['#a1a486', 76], ['#456555', 68], ['#658a83', 56], ['#8ab0a1', 37], ['#78a098', 25]]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke(path);
+  }
+  ctx.strokeStyle = '#c0cbb17a';
+  ctx.lineWidth = 2;
+  ctx.stroke(new Path2D('M 874 290 C 939 312 1271 323 1190 380 S 1043 441 1117 496 M 1163 537 Q 1212 568 1272 598'));
+}
+
+function bakeGround(seed) {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d');
-  const random = seededRandom(seed + 2693);
-  const ground = ctx.createLinearGradient(0, 225, 0, 720);
-  ground.addColorStop(0, '#557c5e');
-  ground.addColorStop(.55, '#a2a56b');
-  ground.addColorStop(1, '#3d6351');
-  shape(ctx, ground, [[0,249],[121,236],[270,243],[351,228],[472,244],[621,233],[756,246],[971,229],[1280,247],[1280,720],[0,720]]);
-  const creek = 'M 837 236 C 797 290 1135 269 1056 405 S 1120 558 1285 619';
-  const path = 'M 490 229 C 568 339 420 342 583 416 S 712 525 567 720';
-  for (let i = 0; i < 240; i += 1) {
-    const x = random()*WIDTH;
-    const y = 256 + random()*464;
-    oval(ctx, x, y, 12+random()*76, 3+random()*25, i%2 ? '#b5ba7740' : '#274f4330');
+  const random = randomStream(seed + 16);
+  polygon(ctx, gradient(ctx, 270, 655, ['#6d8872', '#94a16d', '#638367', '#3d6656']),
+    [[0, 290], [92, 274], [204, 287], [346, 278], [490, 287], [632, 276],
+      [791, 281], [949, 275], [1137, 281], [1280, 274], [1280, 720], [0, 720]]);
+  for (let i = 0; i < 330; i++) {
+    const x = random() * WIDTH;
+    const y = 288 + random() * 380;
+    ellipse(ctx, ['#c9be8237', '#345b4325', '#c0ca8c32', '#e1bd742d'][i % 4], x, y,
+      15 + random() * 70, 2 + random() * 15, -.04);
   }
-  ribbon(ctx, '#456b54', 85, creek);
-  ribbon(ctx, '#69958a', 70, creek);
-  ribbon(ctx, '#447c7a', 58, creek);
-  ribbon(ctx, '#518f88', 43, creek);
-  ribbon(ctx, '#79a67d', 2, 'M 855 246 C 869 276 1116 280 1061 369 S 1032 512 1148 561');
-  ribbon(ctx, '#adb0876d', 70, path);
-  ribbon(ctx, '#e2c68a69', 46, path);
-  ribbon(ctx, '#c4b58b64', 14, 'M 273 583 C 428 522 434 407 583 416 S 792 508 987 594');
-  for (let i = 0; i < 4900; i += 1) {
-    const x = random()*WIDTH;
-    const y = 254 + random()*466;
-    const scale = (y-220) / 500;
-    const color = ['#274f4849','#dce4a664','#f4dba07d','#506d4abf','#92ae6985'][i%5];
-    if (i % 6 === 0) {
-      line(ctx, color, 1, [[x-2,y-5*scale],[x,y],[x+3,y-4*scale]]);
-      if (i % 4 === 0) oval(ctx, x-2, y-6*scale, 1.6, 1.2, '#d4ce92');
-    } else oval(ctx, x, y, .5 + random()*4*scale, .45+random()*scale, color);
+  const path = new Path2D('M 452 278 C 559 301 476 351 558 394 S 702 448 663 494 S 544 571 647 667');
+  for (const [width, color] of [[65, '#92896368'], [48, '#d1b9868d'], [24, '#e0c28c45']]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke(path);
+  }
+  for (let i = 0; i < 3200; i++) {
+    const x = random() * WIDTH;
+    const y = 285 + random() * 365;
+    const scale = (y - 210) / 390;
+    const palette = ['#2e564874', '#547e528c', '#e7db8c96', '#b4b9788e', '#d6a97175'];
+    if (i % 5 === 0) {
+      stroke(ctx, palette[i % 5], 1, [[x - 4 * scale, y - 5 * scale], [x, y], [x + 2 * scale, y - 7 * scale]]);
+    } else {
+      ellipse(ctx, palette[i % 5], x, y, .45 + random() * 3.6 * scale, .55 + random() * 1.3);
+    }
+  }
+  river(ctx);
+  for (let i = 0; i < 30; i++) {
+    const x = random() * WIDTH;
+    const y = 601 + random() * 36;
+    const color = i % 3 ? '#365847' : '#a4b076';
+    const length = 9 + random() * 27;
+    for (let j = -2; j <= 2; j++) {
+      stroke(ctx, color, 1.4, [[x + j * 2, y], [x + j * 5, y - length * .63], [x + j * 8, y - length]]);
+    }
   }
   return canvas;
 }
 
-export function createLandscape() {
-  let seed;
-  let clearing;
-  const horizons = new Map();
-  return function landscape(ctx, world) {
-    if (seed !== world.seed) { seed = world.seed; clearing = bakeClearing(seed); }
-    drawSky(ctx, world);
-    const palette = world.phase === 'Night' ? 'night' : 'day';
-    if (!horizons.has(palette)) {
-      const layer = document.createElement('canvas');
-      layer.width = WIDTH;
-      layer.height = 325;
-      drawHorizon(layer.getContext('2d'), world);
-      horizons.set(palette, layer);
+function bakeHorizon(mode, seed) {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = 330;
+  const ctx = canvas.getContext('2d');
+  const random = randomStream(seed + 274);
+  const night = mode === 'night';
+  const dawn = mode === 'dawn';
+  ctx.fillStyle = gradient(ctx, 0, 308, skies[mode]);
+  ctx.fillRect(0, 0, WIDTH, 330);
+  if (night) {
+    for (let i = 0; i < 110; i++) {
+      const p = .45 + random() * 1.2;
+      ellipse(ctx, '#e1e6ec75', random() * WIDTH, 50 + random() * 143, p, p * .73);
     }
-    ctx.drawImage(horizons.get(palette), 0, 0);
-    ctx.drawImage(clearing, 0, 0);
-    glow(ctx, 647, 377, 477, '#f2daa4', .20 * (1-world.darkness*.9), .5);
-  };
+  }
+  const sun = dawn ? { x: 335, y: 194 } : night ? { x: 986, y: 125 } : { x: 884, y: 145 };
+  glow(ctx, night ? '#bfe1ff' : '#ffda8d', sun.x, sun.y, 180, night ? .29 : .68);
+  ellipse(ctx, night ? '#d8e7f5' : '#ffebbb', sun.x, sun.y, dawn ? 33 : 27, dawn ? 33 : 27);
+  if (night) {
+    for (let i = 0; i < 11; i++) {
+      ellipse(ctx, '#36456277', 1010 + Math.cos(i * 2.6) * 115, 136 + i * 4, 68, 5 + i % 5);
+    }
+  }
+  for (let i = 0; i < 59; i++) {
+    ellipse(ctx, night ? '#9fb6d00f' : '#ffedc62a', random() * WIDTH, 94 + random() * 156,
+      15 + random() * 165, 1 + random() * 5);
+  }
+  ridge(ctx, random, [[0, 211], [128, 161], [234, 218], [350, 116], [434, 178], [535, 125],
+    [630, 214], [739, 141], [884, 226], [1058, 153], [1175, 187], [1241, 136], [1280, 172]],
+  night ? '#4a5e7b' : '#839b9d', night ? '#859ab1' : '#e0ded0');
+  ridge(ctx, random, [[0, 187], [76, 156], [176, 244], [272, 201], [456, 262], [612, 196],
+    [707, 248], [788, 212], [909, 245], [1050, 187], [1132, 227], [1221, 178], [1280, 206]],
+  night ? '#374c68' : '#688a86', night ? '#5b7291' : '#9cafa4');
+  for (let layer = 0; layer < 3; layer++) {
+    const colors = night ? ['#334e66', '#294758', '#254148'] : ['#708f86', '#557c6e', '#466d60'];
+    glow(ctx, night ? '#849fba' : '#dde1ae', 650, 265 + layer * 9, 670, .18, .12);
+    for (let x = -20; x < WIDTH + 30; x += 12) {
+      const bottom = 263 + layer * 10 + Math.sin(x * .008 + layer * .45) * 12;
+      const height = 15 + random() * (20 + layer * 9) + Math.abs(x - 640) * .033;
+      distantPine(ctx, x + random() * 12, bottom, height, colors[layer]);
+    }
+  }
+  return canvas;
 }
 
-export function drawWeather(ctx, world) {
-  const random = seededRandom(875);
-  for (let i = 0; i < 18; i += 1) {
-    const x = (random()*1600 + world.time * (8 + i%3)) % 1600 - 160;
-    const y = 217 + random()*396;
-    glow(ctx, x, y, 96 + random()*135, '#cadae9',
-      world.phase === 'Dawn' ? .24 : .035 + world.rain*.05, .10);
-  }
-  if (world.rain < .06) return;
-  ctx.beginPath();
-  for (let i = 0; i < 185; i += 1) {
-    const x = (random()*1400 + 1400 - (world.time * (187 + (i%5)*16)) % 1400) % 1400;
-    const y = (random()*HEIGHT + world.time * (311 + (i%4)*47)) % HEIGHT;
-    ctx.moveTo(x, y);
-    ctx.lineTo(x-7, y+16);
-  }
-  ctx.strokeStyle = 'rgba(171,209,245,' + (.32*world.rain) + ')';
-  ctx.lineWidth = 1;
-  ctx.stroke();
+export function createLandscape(seed) {
+  const ground = bakeGround(seed);
+  const horizons = {};
+  return (ctx, world) => {
+    const mode = world.phase.toLowerCase();
+    horizons[mode] ??= bakeHorizon(mode, seed);
+    ctx.drawImage(horizons[mode], 0, 0);
+    ctx.drawImage(ground, 0, 0);
+  };
 }

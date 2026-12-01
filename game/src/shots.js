@@ -1,56 +1,91 @@
-import { STEP, distance } from './config.js';
+import { REACH, STEP, distance } from './config.js';
+import { advance, newGame } from './simulation.js';
 
-export const SHOT_SEED = 81047;
+const camp = { x: 621, y: 479 };
+const shelter = { x: 712, y: 429 };
+const snare = { x: 685, y: 548 };
+const watch = { x: 586, y: 467 };
 
-const route = [
-  { node: 0, count: 4 }, { node: 1, count: 4 }, { node: 3, count: 4 },
-  { node: 9, count: 4 }, { node: 7, count: 3 }, { node: 5, count: 3 },
-  { x: 699, y: 475, slot: 2 },
-];
+export function stageShot(name) {
+  const state = newGame(3019, 'play');
+  const { player, world } = state;
+  const idle = { x: 0, y: 0 };
+  const tick = (control = idle) => advance(state, control, STEP);
+  const action = slot => tick({ ...idle, slot });
 
-export function stageShot(name, state, advance) {
-  const { world, player } = state;
-  const finish = { day: 22.4, craft: 42.2, night: 55.7, dawn: 75.25 }[name] ?? 22.4;
-  // Each replay gathers and pays for its camp through the regular control loop.
-  const plan = route.concat({ x: 818, y: 438, slot: 3, wait: name === 'craft' ? 41.1 : 0 });
+  function walk(point, reach = 3) {
+    while (distance(point, player) > reach && state.screen === 'play') {
+      const gap = distance(point, player);
+      tick({ x: (point.x - player.x) / gap, y: (point.y - player.y) / gap });
+    }
+  }
+
+  function wait(until, feed = false) {
+    while (world.time < until && state.screen === 'play') {
+      if (feed && player.hunger < 68 && player.bag.berries) action(1);
+      else tick();
+    }
+  }
+
+  function harvest(index, count) {
+    const node = world.nodes[index];
+    walk(node, REACH * .80);
+    for (let hit = 0; hit < count && node.stock && state.screen === 'play'; hit++) {
+      wait(player.swingAt);
+      tick({ ...idle, target: node });
+    }
+    return { x: node.x, y: node.y - 18 };
+  }
+
+  harvest(0, 4);
+  harvest(1, 4);
+  harvest(6, 3);
   if (name === 'day') {
-    plan.push({ x: 640, y: 418, wait: 21.9 }, { node: 2, count: 1 });
-  } else if (name === 'craft') {
-    plan.push({ x: 722, y: 390 });
-  } else {
-    plan.push({ x: 749, y: 467, wait: 27, slot: 1 });
-    if (name === 'dawn') {
-      plan.push({ x: 749, y: 467, wait: 74.4 }, { x: 640, y: 442 });
-    } else {
-      plan.push({ x: 685, y: 465, wait: 53.5 }, { x: 574, y: 465, slot: 5 });
-    }
+    harvest(2, 2);
+    wait(world.time + .56);
+    const pointer = harvest(2, 1);
+    wait(world.time + .105);
+    return { state, pointer };
   }
-  let index = 0;
-  let hits = 0;
-  while (world.time + STEP / 2 < finish && player.health > 0) {
-    const action = plan[index];
-    const control = { x: 0, y: 0 };
-    if (action) {
-      const node = world.nodes[action.node];
-      const target = node || action;
-      const gap = distance(player, target);
-      if (gap > (node ? 47 : 3)) {
-        control.x = (target.x - player.x) / gap;
-        control.y = (target.y - player.y) / gap;
-      } else if (!action.wait || world.time >= action.wait) {
-        if (node && player.readyAt <= world.time) {
-          const gathered = player.gathered;
-          control.target = node;
-          advance(STEP, control);
-          hits += Number(player.gathered > gathered);
-          if (hits >= action.count || !node.stock) { index += 1; hits = 0; }
-          continue;
-        }
-        if (!node) { control.slot = action.slot; index += 1; }
-      }
-    }
-    if (name !== 'day' && world.time > 62 && player.hunger < 60 && player.bag.berries) control.slot = 1;
-    advance(STEP, control);
+
+  action(8);
+  harvest(4, 4);
+  harvest(8, 2);
+  harvest(5, 4);
+  harvest(2, 2);
+  harvest(3, 3);
+  walk(shelter);
+  action(3);
+  walk(camp);
+  action(2);
+  walk(snare);
+  if (name === 'craft') {
+    action(7);
+    walk({ x: 752, y: 531 });
+    wait(world.time + .15);
+    return { state, pointer: null };
   }
-  return name === 'day' ? { x: 603, y: 376 } : null;
+
+  walk(watch);
+  if (name === 'dawn') {
+    wait(65.5, true);
+    walk({ x: 421, y: 531 });
+    action(7);
+    while (player.health === 100 && world.time < 69.3) tick();
+    walk(watch);
+    wait(71.85, true);
+    if (player.health < 100) action(6);
+    wait(world.time + .33);
+    return { state, pointer: null };
+  }
+  wait(69.75, true);
+  wait(119, true);
+  action(4);
+  walk(snare);
+  action(7);
+  walk({ x: 567, y: 534 });
+  wait(127.7, true);
+  action(5);
+  wait(129.88);
+  return { state, pointer: null };
 }

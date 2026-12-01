@@ -1,45 +1,45 @@
-import { WIDTH, HEIGHT } from './config.js';
+import { HEIGHT, WIDTH } from './config.js';
 
-export function createInput(canvas, activate) {
+export function createInput(canvas, wakeAudio) {
   const held = new Set();
   const presses = [];
   let pointer = null;
-  let clicking = false;
-  const supported = /^(Key[WASDPM]|Arrow(Left|Right|Up|Down)|Digit[1-5]|Space|Enter|Escape)$/;
-  window.addEventListener('keydown', event => {
-    if (!supported.test(event.code)) return;
-    event.preventDefault();
-    activate();
-    held.add(event.code);
-    if (!event.repeat) presses.push(event.code);
-  });
-  window.addEventListener('keyup', event => held.delete(event.code));
-  window.addEventListener('blur', () => { held.clear(); clicking = false; });
-  function locate(event) {
-    const bounds = canvas.getBoundingClientRect();
+  let down = false;
+
+  function updatePointer(event) {
+    const box = canvas.getBoundingClientRect();
     pointer = {
-      x: (event.clientX - bounds.left) * WIDTH / bounds.width,
-      y: (event.clientY - bounds.top) * HEIGHT / bounds.height,
+      x: (event.clientX - box.left) * WIDTH / box.width,
+      y: (event.clientY - box.top) * HEIGHT / box.height,
     };
   }
-  canvas.addEventListener('pointermove', locate);
-  canvas.addEventListener('pointerleave', () => { pointer = null; });
+  canvas.addEventListener('pointermove', updatePointer);
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
-    activate();
-    locate(event);
-    clicking = true;
-    presses.push('Click');
+    wakeAudio();
+    updatePointer(event);
+    presses.push({ click: { ...pointer } });
+    down = true;
+    canvas.setPointerCapture(event.pointerId);
   });
-  window.addEventListener('pointerup', () => { clicking = false; });
-  return {
-    take() {
-      const down = (...codes) => codes.some(code => held.has(code));
-      return {
-        x: Number(down('KeyD', 'ArrowRight')) - Number(down('KeyA', 'ArrowLeft')),
-        y: Number(down('KeyS', 'ArrowDown')) - Number(down('KeyW', 'ArrowUp')),
-        pointer, clicking, presses: presses.splice(0),
-      };
-    },
-  };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(type, () => { down = false; });
+  }
+  canvas.addEventListener('pointerleave', () => { if (!down) pointer = null; });
+  const valid = /^(Key[WASDPM]|Arrow(Left|Right|Up|Down)|(?:Digit|Numpad)[1-8]|Space|Escape|Enter)$/;
+  window.addEventListener('keydown', event => {
+    if (!valid.test(event.code)) return;
+    event.preventDefault();
+    wakeAudio();
+    if (!held.has(event.code)) presses.push({ key: event.code });
+    held.add(event.code);
+  });
+  window.addEventListener('keyup', event => held.delete(event.code));
+  window.addEventListener('blur', () => { held.clear(); down = false; });
+  const any = (...keys) => Number(keys.some(key => held.has(key)));
+  return () => ({
+    x: any('KeyD', 'ArrowRight') - any('KeyA', 'ArrowLeft'),
+    y: any('KeyS', 'ArrowDown') - any('KeyW', 'ArrowUp'),
+    presses: presses.splice(0), pointer, down,
+  });
 }

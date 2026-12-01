@@ -1,88 +1,71 @@
 import { STEP } from './config.js';
-import { createWorld, advanceWorld } from './world.js';
-import { createPlayer, advancePlayer } from './player.js';
-import { interact, pickTarget, useSlot, tendFires } from './crafting.js';
-import { advanceWolves } from './enemies.js';
-import { createInput } from './input.js';
 import { createAudio } from './audio.js';
+import { selectTarget } from './forage.js';
+import { slotAt } from './hud.js';
+import { createInput } from './input.js';
 import { createRenderer } from './render.js';
-import { SHOT_SEED, stageShot } from './shots.js';
+import { stageShot } from './shots.js';
+import { advance, newGame } from './simulation.js';
 
-const canvas = document.querySelector('#vale');
-const params = new URLSearchParams(location.search);
-const shot = params.get('shot');
-const seed = shot ? SHOT_SEED : Number(params.get('seed') ?? SHOT_SEED) >>> 0;
+const canvas = document.getElementById('vale');
+const query = new URLSearchParams(location.search);
+const shot = query.get('shot');
+const seed = shot ? 3019 : Number(query.get('seed') ?? 3019) >>> 0;
+const render = createRenderer(canvas, seed);
 const audio = createAudio();
-const draw = createRenderer(canvas);
-let state;
 
-function reset() {
-  state = { world: createWorld(seed), player: createPlayer(), screen: shot ? 'play' : 'start' };
-}
-
-function advance(dt, control) {
-  const { player, world } = state;
-  const previousDawns = world.survived;
-  advanceWorld(world, dt);
-  advancePlayer(player, world, control, dt);
-  if (control.target) interact(world, player, control.target, audio.play);
-  if (control.slot) useSlot(control.slot, world, player, audio.play);
-  tendFires(world, dt);
-  advanceWolves(world, player, dt, audio.play);
-  if (world.survived > previousDawns) audio.play('dawn');
-  if (player.health <= 0) state.screen = 'lost';
-  else if (world.survived >= 3) state.screen = 'won';
-}
-
-reset();
 if (shot) {
-  const pointer = stageShot(shot, state, advance);
-  draw(state, pointer, false);
+  const { state, pointer } = stageShot(shot);
+  render(state, { pointer, muted: false });
   requestAnimationFrame(() => { window.__shotReady = true; });
 } else {
-  const input = createInput(canvas, audio.unlock);
+  let state = newGame(seed);
   let last = performance.now();
-  let accumulator = 0;
-  const queued = [];
+  let elapsed = 0;
+  const queue = [];
+  const poll = createInput(canvas, audio.wake);
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state.screen === 'play') state.screen = 'pause';
   });
+
   function frame(now) {
-    const control = input.take();
-    const wasPlaying = state.screen === 'play';
-    let actionClick = false;
-    for (const key of control.presses) {
-      if (key === 'KeyM') audio.toggle();
-      if (key === 'KeyP' || key === 'Escape') {
-        if (state.screen === 'play') state.screen = 'pause';
-        else if (state.screen === 'pause') state.screen = 'play';
+    const controls = poll();
+    for (const { key, click } of controls.presses) {
+      if (key === 'KeyM') {
+        audio.muted = !audio.muted;
+        continue;
       }
-      if (key === 'Space' || key === 'Enter' || key === 'Click') {
-        if (state.screen === 'start' || state.screen === 'lost' || state.screen === 'won') {
-          reset();
-          state.screen = 'play';
-        } else if (state.screen === 'pause' && key !== 'Click') state.screen = 'play';
-        else if (key === 'Click') actionClick = wasPlaying;
+      const pause = key === 'KeyP' || key === 'Escape';
+      const accept = key === 'Space' || key === 'Enter';
+      if (state.screen !== 'play' && state.screen !== 'pause' && (accept || click)) {
+        state = newGame(seed, 'play');
+      } else if (state.screen === 'pause' && (pause || accept || click)) {
+        state.screen = 'play';
+      } else if (state.screen === 'play' && pause) {
+        state.screen = 'pause';
+        queue.length = 0;
+      } else if (state.screen === 'play' && (click || /^(Digit|Numpad)/.test(key))) {
+        const slot = click ? slotAt(click) : Number(key.at(-1));
+        queue.push(slot ? { slot } : { target: selectTarget(state.world, click) });
       }
-      if (state.screen === 'play' && key.startsWith('Digit')) queued.push(Number(key.at(-1)));
     }
     if (state.screen === 'play') {
-      accumulator += Math.min((now - last) / 1000, 0.1);
-      if (actionClick && control.pointer) queued.push(pickTarget(state.world, control.pointer));
-      while (accumulator >= STEP && state.screen === 'play') {
-        const action = queued.shift();
-        control.slot = typeof action === 'number' ? action : 0;
-        control.target = action && typeof action === 'object' ? action
-          : control.clicking && control.pointer ? pickTarget(state.world, control.pointer) : null;
-        advance(STEP, control);
-        accumulator -= STEP;
+      elapsed += Math.min(.1, (now - last) / 1000);
+      while (elapsed >= STEP && state.screen === 'play') {
+        const command = queue.shift() ?? {};
+        if (!command.slot && !command.target && controls.down && controls.pointer && !slotAt(controls.pointer)) {
+          command.target = selectTarget(state.world, controls.pointer);
+        }
+        advance(state, { x: controls.x, y: controls.y, ...command }, STEP, audio.play);
+        elapsed -= STEP;
       }
     } else {
-      accumulator = 0;
-      queued.length = 0;
+      elapsed = 0;
+      queue.length = 0;
     }
+    render(state, { pointer: controls.pointer, muted: audio.muted });
     last = now;
-    draw(state, control.pointer, audio.muted);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

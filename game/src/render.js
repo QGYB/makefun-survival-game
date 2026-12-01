@@ -1,174 +1,174 @@
-import { WIDTH, HEIGHT, FIRE_RADIUS, REACH, distance } from './config.js';
-import { pickTarget } from './crafting.js';
-import { glow, oval } from './art.js';
-import { createLandscape, drawWeather } from './landscape.js';
-import { drawObject } from './sprites.js';
-import { drawHud, plate, text, GOLD, PAPER, MUTED } from './hud.js';
-import { TORCH_RADIUS, torchTimeLeft } from './torch.js';
+import { ellipse, glow, gradient, stroke } from './art.js';
+import { brambleBoar, traveler, wolf } from './actor-art.js';
+import { campfire, leanTo, snare } from './camp-art.js';
+import { FIRE_RADIUS, HEIGHT, REACH, WIDTH, distance } from './config.js';
+import { selectTarget, supplies } from './forage.js';
+import { drawHud, drawMenu, letter, panel } from './hud.js';
+import { createLandscape } from './landscape.js';
+import { pine, rock, shrub } from './resource-art.js';
+import { drawWeather } from './weather.js';
 
-function drawNight(ctx, mask, world, player) {
-  if (world.darkness < .01) return;
-  const shadow = mask.getContext('2d');
-  shadow.clearRect(0, 0, WIDTH, HEIGHT);
-  const color = shadow.createLinearGradient(0, 189, 0, 490);
-  color.addColorStop(0, '#121b3500');
-  color.addColorStop(1, 'rgba(12,24,65,' + .76*world.darkness + ')');
-  shadow.fillStyle = color;
-  shadow.fillRect(0,0,WIDTH,HEIGHT);
-  shadow.globalCompositeOperation = 'destination-out';
-  const torch = torchTimeLeft(player, world);
-  glow(shadow, player.x, player.y-18, torch ? 126 : 83, '#fff', torch ? .96 : .72, .78);
-  for (const fire of world.fires) {
-    if (fire.fuel > 0) glow(shadow, fire.x, fire.y-12, 216, '#fff', 1, .72);
-  }
-  shadow.globalCompositeOperation = 'source-over';
-  ctx.drawImage(mask,0,0);
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  for (const fire of world.fires) {
-    if (fire.fuel > 0) glow(ctx, fire.x, fire.y-10, 204, '#f48330', (.75+Math.sin(world.time*15)*.05)*world.darkness, .66);
-  }
-  glow(ctx, player.x+player.facing*24, player.y-28, torch ? 111 : 64, '#e89039', (torch ? .71 : .4)*world.darkness, .8);
-  ctx.restore();
-}
+const sprites = {
+  wood: pine, stone: rock, herbs: shrub, berries: shrub, fire: campfire,
+  shelter: leanTo, trap: snare, walker: traveler, wolf, boar: brambleBoar,
+};
 
-function drawEffects(ctx, world, player, pointer) {
-  const target = pointer && pickTarget(world, pointer);
-  if (target) {
-    const close = distance(player, target) <= REACH;
-    ctx.beginPath();
-    ctx.ellipse(target.x, target.y+2, target.kind === 'wolf' ? 49 : 25, 11, 0, 0, Math.PI*2);
-    ctx.strokeStyle = close ? '#ffdd91' : '#e4e0c0a0';
-    ctx.lineWidth = 2;
-    ctx.setLineDash(close ? [] : [4,5]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (target.kind !== 'wolf' && world.time > (player.swing?.until ?? 0) && !world.effects.some(effect => distance(effect, target) < 63)) {
-      const label = target.kind === 'wood' ? 'Chop pine' : target.kind === 'stone' ? 'Quarry stone' : 'Pick berries';
-      const lift = target.kind === 'wood' ? 90 : 47;
-      plate(ctx, target.x-70, target.y-lift, 140, 29, '#192b2bef');
-      text(ctx, label, target.x, target.y-lift+21, 17, PAPER, 'center');
-    }
-  }
-  if (player.swing && player.swing.until > world.time) {
-    const { x, y, until } = player.swing;
-    ctx.beginPath();
-    ctx.ellipse(x,y,23,15,-.66,Math.PI*1.06,Math.PI*1.95);
-    ctx.strokeStyle = 'rgba(255,223,144,' + (until-world.time)/.24 + ')';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  }
-  for (const effect of world.effects) {
-    const age = world.time - effect.born;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, (1.45-age)*2.7);
-    const y = effect.y - age*22;
-    for (let i = 0; i < 7; i += 1) {
-      const x = effect.x + Math.cos(i*2.36)*(8 + age*32);
-      const py = effect.y + 10 + Math.sin(i*2.36)*(7 + age*15);
-      oval(ctx,x,py,2,1.65,effect.color);
-    }
-    plate(ctx, effect.x-87, y-24, 174, 32, '#1c2b28eb');
-    text(ctx, effect.label, effect.x, y-2, 21, effect.color, 'center');
-    ctx.restore();
-  }
-}
-
-function drawCombatReadouts(ctx, world, player) {
-  for (const wolf of world.wolves) {
-    const x = wolf.x + wolf.facing*36;
-    glow(ctx, x, wolf.y-27, 16, '#ff433d', .75);
-    oval(ctx, x, wolf.y-27, 3.8, 2.4, '#ff7267');
-    if (world.phase !== 'Night') continue;
-    const y = wolf.y-56;
-    plate(ctx, wolf.x-25, y-2, 50, 11, '#19232e');
-    for (let pip = 0; pip < wolf.health; pip++) {
-      ctx.fillStyle = '#ff8374';
-      ctx.fillRect(wolf.x-19+pip*20, y+1, 18, 5);
-    }
-  }
-  if (!torchTimeLeft(player, world)) return;
+function dottedRing(ctx, x, y, a, b, color) {
   ctx.beginPath();
-  ctx.ellipse(player.x, player.y+1, TORCH_RADIUS, 35, 0, 0, 2*Math.PI);
-  ctx.setLineDash([7,7]);
-  ctx.strokeStyle = '#ffc87cba';
-  ctx.lineWidth = 2;
+  ctx.ellipse(x, y, a, b, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 6]);
   ctx.stroke();
   ctx.setLineDash([]);
 }
 
-function drawCampStatus(ctx, world) {
+function nightLighting(ctx, world, player, mask) {
+  const dark = world.darkness * (1 - world.flash * .53);
+  if (dark < .01) return;
+  const shade = mask.getContext('2d');
+  shade.clearRect(0, 0, WIDTH, HEIGHT);
+  shade.fillStyle = gradient(shade, 183, 470, ['#222b4e00', 'rgba(27,34,70,' + dark * .84 + ')']);
+  shade.fillRect(0, 0, WIDTH, HEIGHT);
+  shade.globalCompositeOperation = 'destination-out';
+  const lit = player.torchUntil > world.time;
+  glow(shade, '#ffffff', player.x, player.y - 27, lit ? 164 : 84, lit ? .98 : .59, .83);
   for (const fire of world.fires) {
-    const covered = world.shelters.some(shelter => distance(shelter, fire) < FIRE_RADIUS);
+    if (fire.fuel > 0) glow(shade, '#ffffff', fire.x, fire.y - 27, 265, .98, .82);
+  }
+  shade.globalCompositeOperation = 'source-over';
+  ctx.drawImage(mask, 0, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  for (const fire of world.fires) {
+    if (fire.fuel > 0) glow(ctx, '#f4883b', fire.x, fire.y - 24, 203, dark * .59, .67);
+  }
+  if (lit) glow(ctx, '#f5a15b', player.x + player.facing * 34, player.y - 49, 121, dark * .55, .83);
+  ctx.restore();
+}
+
+function tag(ctx, label, x, y, color = '#ffedc7') {
+  const w = label.length * 8 + 16;
+  panel(ctx, x - w / 2, y - 19, w, 25, '#223233eF', '#867553');
+  letter(ctx, label, x, y - 2, 13, color, 'center');
+}
+
+function campReadouts(ctx, world) {
+  for (const site of world.shelters) tag(ctx, 'LEAN-TO', site.x, site.y + 26);
+  for (const trap of world.traps) {
+    tag(ctx, trap.snapped ? 'SNARE SPENT' : 'SNARE SET', trap.x, trap.y + 25, trap.snapped ? '#dbc9ab' : '#ffdb9d');
+  }
+  for (const fire of world.fires) {
+    const covered = world.shelters.some(site => distance(site, fire) < FIRE_RADIUS);
     const label = !fire.fuel ? 'FIRE OUT' : covered ? 'COVERED FIRE' : 'CAMPFIRE';
-    const y = fire.y + 20;
-    plate(ctx, fire.x-69, y, 138, 38);
-    text(ctx, label, fire.x, y+19, 15, PAPER, 'center');
-    ctx.fillStyle = '#353e3e';
-    ctx.fillRect(fire.x-52, y+26, 104, 5);
-    ctx.fillStyle = fire.fuel > 8 ? GOLD : '#eb8b74';
-    ctx.fillRect(fire.x-52, y+26, 104*fire.fuel/48, 5);
-  }
-  for (const shelter of world.shelters) {
-    plate(ctx, shelter.x-43, shelter.y-28, 86, 26);
-    text(ctx, 'LEAN-TO', shelter.x, shelter.y-9, 16, PAPER, 'center');
+    const readoutX = fire.x + 18;
+    tag(ctx, label, readoutX, fire.y + 24);
+    ctx.fillStyle = '#4a493e';
+    ctx.fillRect(readoutX - 39, fire.y + 26, 78, 3);
+    ctx.fillStyle = fire.fuel < 12 ? '#e88d78' : '#e8b971';
+    ctx.fillRect(readoutX - 39, fire.y + 26, 78 * fire.fuel / 48, 3);
   }
 }
 
-function drawMenu(ctx, state) {
-  ctx.fillStyle = '#101a25a0';
-  ctx.fillRect(0,0,WIDTH,HEIGHT);
-  plate(ctx, 330, 223, 620, 278, '#1a292df8', '#c69e68');
-  const heading = { start: 'Emberfall Vale', pause: 'The vale waits', lost: 'The lantern went out', won: 'The third dawn' };
-  const subtitle = {
-    start: 'Forage by day. Keep the pack beyond the firelight.',
-    pause: 'Your fire and supplies are safe while paused.',
-    lost: 'You reached ' + state.world.survived + ' of 3 dawns.',
-    won: 'You survived the vale and gathered ' + state.player.gathered + ' supplies.',
-  };
-  text(ctx, heading[state.screen], 640, 307, 52, PAPER, 'center', 'Georgia');
-  text(ctx, subtitle[state.screen], 640, 350, 19, MUTED, 'center');
-  if (state.screen === 'start') {
-    text(ctx, 'WASD / arrows to move  ·  Hold click to gather or strike', 640, 390, 16, PAPER, 'center');
-    text(ctx, 'Keys 1–5 use supplies  ·  P pauses  ·  M toggles sound', 640, 414, 15, MUTED, 'center');
+function threatReadouts(ctx, world) {
+  for (const enemy of [...world.boars, ...world.wolves]) {
+    if (enemy.health <= 0) continue;
+    const boar = enemy.kind === 'boar';
+    if (world.phase === 'Night') {
+      const top = enemy.y - (boar ? 72 : 57);
+      if (boar) letter(ctx, enemy.heldUntil > world.time ? 'SNARED' : 'BRAMBLE BOAR', enemy.x, top - 5, 13, '#ffbd8d', 'center');
+      for (let n = 0; n < enemy.maxHealth; n++) {
+        ctx.fillStyle = n < enemy.health ? (boar ? '#f3a373' : '#e69b93') : '#293446';
+        ctx.fillRect(enemy.x + (n - enemy.maxHealth / 2) * 12, top, 9, 4);
+      }
+    }
+    if (!boar) {
+      glow(ctx, '#ff6e5e', enemy.x + enemy.facing * 36, enemy.y - 30, 11, .55);
+      ellipse(ctx, '#ff8e78', enemy.x + enemy.facing * 36, enemy.y - 30, 2.5, 1.35);
+    }
   }
-  plate(ctx, 501, 435, 278, 42, '#675038', '#c49a62');
-  text(ctx, { start: 'SPACE / CLICK TO SET OUT', pause: 'SPACE / P TO RESUME', lost: 'SPACE / CLICK TO RETRY', won: 'SPACE / CLICK TO PLAY AGAIN' }[state.screen],
-    640, 463, 15, PAPER, 'center');
 }
 
-export function createRenderer(canvas) {
+function chargeLanes(ctx, world) {
+  for (const boar of world.boars) {
+    if (boar.mode !== 'windup' && boar.mode !== 'charge') continue;
+    const length = boar.mode === 'windup' ? 276 : Math.max(0, (boar.until - world.time) * 317);
+    const end = [boar.x + boar.dx * length, boar.y + boar.dy * length];
+    ctx.setLineDash([10, 8]);
+    stroke(ctx, '#ffad777d', 12, [[boar.x, boar.y], end]);
+    stroke(ctx, '#fff0b9c9', 2.3, [[boar.x, boar.y], end]);
+    ctx.setLineDash([]);
+  }
+}
+
+function drawInteractions(ctx, world, player, pointer) {
+  const target = pointer && selectTarget(world, pointer);
+  if (target) {
+    const close = distance(player, target) <= REACH;
+    dottedRing(ctx, target.x, target.y + 2, 35, 12, close ? '#ffd68b' : '#c8d1ac');
+    if (!world.effects.some(effect => Math.abs(effect.x - target.x) < 38)) {
+      tag(ctx, close ? supplies[target.kind]?.label ?? 'STRIKE' : 'MOVE CLOSER',
+        target.x, target.y + 33);
+    }
+  }
+  if (player.swing?.until > world.time) {
+    const swing = player.swing;
+    ctx.beginPath();
+    ctx.ellipse(swing.x, swing.y, 25, 15, -.6, Math.PI, Math.PI * 1.85);
+    ctx.strokeStyle = '#ffe0a0';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+  }
+  for (const effect of world.effects) {
+    const age = world.time - effect.since;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1.35 - age) * 3);
+    for (let i = 0; i < 9; i++) {
+      const angle = i * 2.4;
+      const x = effect.x + Math.cos(angle) * (10 + age * 58);
+      const y = effect.y + 13 + Math.sin(angle) * (7 + age * 30);
+      stroke(ctx, effect.color, 2, [[x, y], [x + Math.cos(angle) * 3.5, y + Math.sin(angle) * 3.8]]);
+    }
+    if (effect.label) {
+      letter(ctx, effect.label, effect.x + 1, effect.y - age * 22 + 2, 20, '#233438', 'center');
+      letter(ctx, effect.label, effect.x, effect.y - age * 22, 20, effect.color, 'center');
+    }
+    ctx.restore();
+  }
+}
+
+export function createRenderer(canvas, seed) {
   const ctx = canvas.getContext('2d', { alpha: false });
-  const landscape = createLandscape();
+  const landscape = createLandscape(seed);
   const mask = document.createElement('canvas');
   mask.width = WIDTH;
   mask.height = HEIGHT;
-  return (state, pointer, muted) => {
+  return (state, input) => {
     const { world, player } = state;
     landscape(ctx, world);
     for (const fire of world.fires) {
       if (!fire.fuel) continue;
-      ctx.beginPath();
-      ctx.ellipse(fire.x, fire.y, FIRE_RADIUS, 53, 0, 0, Math.PI*2);
-      ctx.strokeStyle = '#ebc28d55';
-      ctx.setLineDash([3,8]);
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.setLineDash([]);
-      glow(ctx,fire.x,fire.y,FIRE_RADIUS,'#ffd482',.30,.5);
+      glow(ctx, '#ffc47f', fire.x, fire.y, FIRE_RADIUS + 18, .36, .38);
+      dottedRing(ctx, fire.x, fire.y, FIRE_RADIUS, 48, '#ffdc9f7c');
     }
+    chargeLanes(ctx, world);
     const objects = [
-      ...world.nodes, ...world.wolves, ...world.fires.map(fire => ({ ...fire, kind: 'fire' })),
-      ...world.shelters.map(shelter => ({ ...shelter, kind: 'shelter' })), player,
-    ];
-    objects.sort((a,b) => a.y-b.y);
-    for (const object of objects) drawObject(ctx, object, world.time);
-    drawNight(ctx, mask, world, player);
+      ...world.nodes, ...world.fires, ...world.shelters, ...world.traps,
+      ...world.boars, ...world.wolves, player,
+    ].sort((a, b) => a.y - b.y);
+    for (const object of objects) {
+      if (object.health <= 0 && object !== player) continue;
+      ctx.save();
+      ctx.translate(object.x, object.y);
+      sprites[object.kind](ctx, object, world.time);
+      ctx.restore();
+    }
+    nightLighting(ctx, world, player, mask);
     drawWeather(ctx, world);
-    drawCombatReadouts(ctx, world, player);
-    drawCampStatus(ctx, world);
-    drawEffects(ctx, world, player, pointer);
-    drawHud(ctx, state, muted);
-    if (state.screen !== 'play') drawMenu(ctx, state);
+    threatReadouts(ctx, world);
+    campReadouts(ctx, world);
+    drawInteractions(ctx, world, player, input.pointer);
+    drawHud(ctx, state, input);
+    drawMenu(ctx, state);
   };
 }

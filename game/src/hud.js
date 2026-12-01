@@ -1,137 +1,176 @@
-import { CYCLE, distance } from './config.js';
-import { line, oval, shape } from './art.js';
-import { RECIPES } from './crafting.js';
-import { TORCH_SECONDS, TORCH_WOOD, torchTimeLeft } from './torch.js';
+import { ellipse, gradient, polygon, stroke } from './art.js';
+import { CYCLE } from './config.js';
+import { actionStatus, recipes } from './crafting.js';
 
-export const GOLD = '#efbe78';
-export const PAPER = '#fff2d7';
-export const MUTED = '#bcc8b7';
+const cream = '#fff0cd';
+const brass = '#d1aa73';
+const muted = '#b6c7b4';
+const dark = '#1b2d2e';
+const costNames = { wood: 'wood', stone: 'stone', berries: 'berry', herbs: 'herbs' };
 
-export function text(ctx, content, x, y, size = 16, color = PAPER, align = 'left', family = 'system-ui', weight = '600') {
+export function letter(ctx, value, x, y, size, color = cream, align = 'left', face = 'sans') {
   ctx.fillStyle = color;
-  ctx.font = weight + ' ' + size + 'px ' + family;
   ctx.textAlign = align;
-  ctx.fillText(content, x, y);
+  ctx.font = face === 'serif' ? 'bold ' + size + 'px Georgia, serif' : 'bold ' + size + 'px Arial, sans-serif';
+  ctx.fillText(value, x, y);
 }
 
-export function plate(ctx, x, y, w, h, fill = '#142125f7', edge = '#c3aa6c60') {
-  shape(ctx, fill, [[x+8,y],[x+w-8,y],[x+w,y+8],[x+w,y+h-8],[x+w-8,y+h],
-    [x+8,y+h],[x,y+h-8],[x,y+8]], edge);
+export function panel(ctx, x, y, w, h, fill = dark, border = '#826d54') {
+  const cut = 8;
+  polygon(ctx, fill, [[x + cut, y], [x + w - cut, y], [x + w, y + cut], [x + w, y + h - cut],
+    [x + w - cut, y + h], [x + cut, y + h], [x, y + h - cut], [x, y + cut]], border);
 }
 
-function drawDial(ctx, x, y, phase, time) {
-  const night = phase === 'Night';
-  const color = night ? '#d6e9ff' : GOLD;
-  oval(ctx, x, y, 25, 25, '#2b4141');
-  if (night) {
-    oval(ctx, x, y, 11, 11, color);
-    oval(ctx, x+5, y-4, 9.5, 9.5, '#2b4141');
-  } else {
-    oval(ctx, x, y, 7, 7, color);
-    for (let i = 0; i < 8; i += 1) {
-      const a = i*Math.PI/4;
-      line(ctx, color, 1.5, [[x+Math.cos(a)*11,y+Math.sin(a)*11],[x+Math.cos(a)*15,y+Math.sin(a)*15]]);
-    }
-  }
-  ctx.beginPath();
-  ctx.arc(x,y,24,-Math.PI/2,-Math.PI/2+(time%CYCLE)/CYCLE*2*Math.PI);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-}
-
-function materialIcon(ctx, kind, x, y) {
+function icon(ctx, kind, x, y, size = 1) {
   ctx.save();
-  ctx.translate(x,y);
-  if (kind === 'wood') {
-    line(ctx, '#613e2e', 12, [[-10,7],[7,-8]]);
-    line(ctx, '#ba8050', 8, [[-10,5],[7,-9]]);
-    oval(ctx, -10, 6, 6, 4, '#efbc76');
-    oval(ctx, -10, 6, 3, 2, '#a76c49');
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  if (kind === 'wood' || kind === 'fuel') {
+    stroke(ctx, '#a87151', 7, [[-7, 6], [6, -6]]);
+    stroke(ctx, '#e3bc86', 2, [[-6, 4], [6, -7]]);
+    ellipse(ctx, '#f0d09d', -7, 6, 3, 2.4);
   } else if (kind === 'stone') {
-    shape(ctx, '#8da9a8', [[-13,6],[-11,-4],[0,-12],[10,-8],[15,4],[6,9]], '#536f73', 1.4);
-    shape(ctx, '#c4cec0', [[-11,-4],[0,-12],[10,-8],[3,-3]]);
-    shape(ctx, '#566e73', [[3,-3],[10,-8],[15,4],[6,9]]);
-  } else if (kind === 'torch') {
-    line(ctx, '#966041', 5, [[-7,13],[4,-3]]);
-    shape(ctx, '#ff9c48', [[0,0],[-4,-7],[3,-17],[4,-8],[11,-13],[13,-5],[7,2]]);
-    shape(ctx, '#fff1a1', [[2,-1],[1,-6],[7,-10],[8,-3],[5,0]]);
-  } else {
-    line(ctx, '#aeb772', 2, [[-3,5],[-1,-6],[8,-10]]);
-    oval(ctx, 4, -9, 6, 2.6, '#829762');
-    for (const [u,v] of [[-7,1],[5,1],[-1,8]]) {
-      oval(ctx,u,v,5,5,'#c46669');
-      oval(ctx,u-1.8,v-2,1.4,1.4,'#feb0a0');
+    polygon(ctx, '#a8beb3', [[-10, 6], [-8, -2], [-2, -8], [7, -6], [11, 3], [6, 8], [-7, 8]], '#617870');
+    polygon(ctx, '#d0d6b9', [[-8, -2], [-2, -8], [7, -6], [2, -1]]);
+  } else if (kind === 'berries') {
+    stroke(ctx, '#a9bd77', 1.7, [[-4, -5], [0, -9], [5, -9]]);
+    [[-5, -1], [5, -1], [0, 6]].forEach(([a, b]) => ellipse(ctx, '#df817c', a, b, 4.6, 4.5));
+  } else if (kind === 'herbs') {
+    stroke(ctx, '#9cba79', 2.3, [[-5, 8], [0, -1], [0, -5]]);
+    for (let p = 0; p < 5; p++) {
+      const angle = p * 1.257;
+      ellipse(ctx, '#e7f2c0', Math.cos(angle) * 4, -3 + Math.sin(angle) * 4, 4, 3, angle);
     }
+    ellipse(ctx, '#d8b773', 0, -3, 2.3, 2.3);
+  } else if (kind === 'fire' || kind === 'torch') {
+    if (kind === 'torch') stroke(ctx, '#c08a5b', 3.6, [[-5, 9], [0, 2]]);
+    polygon(ctx, '#f3935a', [[-7, 4], [-8, -2], [-4, -1], [0, -10], [5, -5], [8, 0], [5, 5], [1, 7]]);
+    polygon(ctx, '#ffe0a0', [[-3, 4], [1, -4], [4, 1], [3, 5], [0, 6]]);
+  } else if (kind === 'shelter') {
+    polygon(ctx, '#d3aa71', [[-11, 6], [-2, -9], [4, -8], [11, 6]], '#ad7958');
+    polygon(ctx, '#47564c', [[-6, 6], [-1, -3], [4, 6]]);
+  } else if (kind === 'salve') {
+    polygon(ctx, '#c8e39b', [[-4, -7], [4, -7], [4, -3], [8, 1], [7, 8], [-7, 8], [-8, 1], [-4, -3]], '#6a8d71');
+    stroke(ctx, '#eac899', 3, [[-4, -8], [4, -8]]);
+    stroke(ctx, '#526b53', 1.6, [[0, 0], [0, 6]]);
+    stroke(ctx, '#526b53', 1.6, [[-3, 3], [3, 3]]);
+  } else if (kind === 'trap') {
+    ellipse(ctx, '#e6c689', 0, 2, 10, 5.8);
+    ellipse(ctx, dark, 0, 2, 7.9, 3.9);
+    stroke(ctx, '#c89465', 2.6, [[-9, 4], [-9, -5]]);
+    stroke(ctx, '#c89465', 2.6, [[8, 4], [8, -5]]);
+  } else {
+    stroke(ctx, '#c28d5c', 3.1, [[-6, 9], [4, -8]]);
+    polygon(ctx, '#c5d7c4', [[0, -5], [4, -10], [10, -7], [9, 1], [5, 0]], '#84978b');
   }
   ctx.restore();
 }
 
-function drawVital(ctx, title, value, x, y, color) {
-  text(ctx, title, x, y, 22);
-  text(ctx, String(Math.ceil(value)), x+248, y, 22, color, 'right');
-  ctx.fillStyle = '#304048';
-  ctx.fillRect(x, y+8, 248, 12);
+function meter(ctx, label, value, x, color) {
+  letter(ctx, label, x, 43, 17, cream);
+  letter(ctx, Math.ceil(value), x + 113, 43, 17, cream, 'right');
+  ctx.fillStyle = '#4b5350';
+  ctx.fillRect(x, 51, 113, 6);
   ctx.fillStyle = color;
-  ctx.fillRect(x, y+8, 248*value/100, 12);
-  ctx.fillStyle = '#ffffff42';
-  ctx.fillRect(x, y+8, 248*value/100, 3);
+  ctx.fillRect(x, 51, 113 * value / 100, 6);
 }
 
-function drawInventory(ctx, player) {
-  plate(ctx, 22, 142, 286, 62);
-  for (const [index, kind] of ['wood', 'stone', 'berries'].entries()) {
-    const x = 28 + index*92;
-    materialIcon(ctx, kind, x+20, 169);
-    text(ctx, String(player.bag[kind]), x+40, 175, 26);
-    text(ctx, kind.toUpperCase(), x+10, 194, 14, MUTED);
+function header(ctx, world, player) {
+  panel(ctx, 18, 15, 291, 78);
+  letter(ctx, 'Emberfall Vale', 34, 53, 32, cream, 'left', 'serif');
+  letter(ctx, 'SURVIVE THREE DAWNS', 36, 76, 12, brass);
+  for (let i = 0; i < 3; i++) {
+    const x = 244 + 18 * i;
+    polygon(ctx, i < world.survived ? '#ffce80' : '#475a54',
+      [[x - 5, 71], [x, 65], [x + 5, 71], [x, 77]], '#ba9b71');
+  }
+  panel(ctx, 323, 15, 289, 78);
+  meter(ctx, 'HEALTH', player.health, 342, '#e98677');
+  meter(ctx, 'HUNGER', player.hunger, 478, '#e3b76a');
+  if (player.hatchet) {
+    icon(ctx, 'hatchet', 349, 75, .66);
+    letter(ctx, 'HATCHET EQUIPPED', 363, 79, 12, muted);
+  } else {
+    letter(ctx, 'GEAR  /  FIELD TOOLS', 342, 79, 12, muted);
+  }
+  panel(ctx, 626, 15, 246, 78);
+  const phase = world.phase === 'Night' && world.night >= 2 ? 'Night storm' : world.phase;
+  const number = world.phase === 'Dawn' ? world.survived : world.night;
+  letter(ctx, phase.toUpperCase() + '  /  ' + number, 643, 43, 19, cream);
+  letter(ctx, world.phase === 'Dawn' ? 'MORNING FOG' : world.phase === 'Night' ? 'PREDATORS ACTIVE' : 'GATHER & PREPARE', 644, 65, 12, muted);
+  const start = 644;
+  for (const [a, b, shade] of [[0, 39, '#dbb770'], [39, 48, '#d08064'], [48, 70, '#859cc9'], [70, 76, '#e2b5a0']]) {
+    ctx.fillStyle = shade;
+    ctx.fillRect(start + 210 * a / CYCLE, 75, 210 * (b - a) / CYCLE, 3);
+  }
+  const marker = start + 210 * world.cycle / CYCLE;
+  polygon(ctx, cream, [[marker - 3, 73], [marker + 3, 73], [marker, 81]]);
+  panel(ctx, 886, 15, 376, 78);
+  letter(ctx, 'SATCHEL', 903, 37, 12, brass);
+  for (const [i, kind] of ['wood', 'stone', 'berries', 'herbs'].entries()) {
+    const x = 905 + i * 89;
+    icon(ctx, kind, x + 9, 57, .86);
+    letter(ctx, player.bag[kind], x + 26, 64, 22);
+    letter(ctx, kind.toUpperCase(), x, 81, 11, muted);
   }
 }
 
-function drawActions(ctx, world, player) {
-  const torch = torchTimeLeft(player, world);
-  const fuel = world.fires.some(fire => distance(player, fire) < 67) && player.bag.wood > 0;
-  const canBuild = kind => Object.entries(RECIPES[kind]).every(([material, cost]) => player.bag[material] >= cost);
-  const slots = [
-    ['Eat berries', '+24 hunger', player.bag.berries],
-    ['Campfire', '4 wood / 2 stone', canBuild('fire')],
-    ['Lean-to', '6 wood / 3 stone', canBuild('shelter')],
-    ['Fuel fire', '1 wood', fuel],
-    ['Torch', torch ? Math.ceil(torch)+' s of protection' : TORCH_WOOD+' wood / '+TORCH_SECONDS+' seconds', torch || player.bag.wood >= TORCH_WOOD],
-  ];
-  for (const [index, [title, detail, available]] of slots.entries()) {
-    const x = 22+index*249;
-    plate(ctx, x, 636, 240, 64, available ? '#2f3027fa' : '#142125fa', available ? '#d1ac69' : '#78918e88');
-    plate(ctx, x+12, 650, 34, 35, available ? '#e9b672' : '#33454a', '#ffffff20');
-    text(ctx, String(index+1), x+29, 675, 22, available ? '#29221c' : PAPER, 'center');
-    text(ctx, title, x+58, 663, 22);
-    text(ctx, detail, x+58, 686, 15, available ? GOLD : MUTED);
-    if (index === 4) materialIcon(ctx, 'torch', x+215, 665);
-  }
+export function slotAt(point) {
+  if (point.y < 625 || point.y > 692 || point.x < 19 || point.x >= 1261) return 0;
+  const index = Math.floor((point.x - 19) / 156);
+  return (point.x - 19) % 156 <= 150 ? index + 1 : 0;
 }
 
-export function drawHud(ctx, state, muted) {
+function actionBar(ctx, world, player, input) {
+  ctx.fillStyle = gradient(ctx, 581, 720, ['#19252400', '#172726c4', '#142223']);
+  ctx.fillRect(0, 581, 1280, 139);
+  letter(ctx, 'FIELD ACTIONS', 20, 615, 13, brass);
+  letter(ctx, 'WASD / ARROWS  Move     •     CLICK  Gather / Strike     •     P  Pause     •     M  ' + (input.muted ? 'Sound off' : 'Sound on'), 1260, 615, 13, muted, 'right');
+  const hover = input.pointer ? slotAt(input.pointer) : 0;
+  recipes.forEach((recipe, index) => {
+    const x = 19 + index * 156;
+    const status = actionStatus(index + 1, world, player);
+    const active = status === 'READY' || status === 'EQUIPPED' || status === 'BURNING';
+    panel(ctx, x, 625, 150, 67, hover === index + 1 ? '#354540' : active ? '#283b32' : '#233130',
+      status === 'EQUIPPED' ? '#c0d68a' : active ? '#cfaa68' : '#70644f');
+    ctx.fillStyle = active ? '#af8c58' : '#565950';
+    ctx.fillRect(x + 8, 634, 18, 18);
+    letter(ctx, index + 1, x + 17, 648, 13, active ? '#212a25' : cream, 'center');
+    letter(ctx, recipe.name, x + 32, 649, 16, active ? cream : '#d7d4ba');
+    icon(ctx, recipe.icon, x + 129, 642, .72);
+    letter(ctx, Object.entries(recipe.cost).map(([kind, amount]) => amount + ' ' + costNames[kind]).join(' + '),
+      x + 10, 668, 13, cream);
+    letter(ctx, status, x + 10, 685, 10, status === 'EQUIPPED' ? '#d9eda0' : active ? '#edcb8b' : muted);
+  });
+}
+
+export function drawHud(ctx, state, input) {
   const { world, player } = state;
-  plate(ctx, 22, 20, 286, 114);
-  drawVital(ctx, 'HEALTH', player.health, 41, 48, '#ff8e82');
-  drawVital(ctx, 'HUNGER', player.hunger, 41, 97, '#ffc571');
+  header(ctx, world, player);
+  actionBar(ctx, world, player, input);
+  if (world.noticeUntil > world.time) {
+    const width = Math.max(276, world.notice.length * 9.2 + 29);
+    panel(ctx, (1280 - width) / 2, 105, width, 33, '#233534f7', '#a99571');
+    letter(ctx, world.notice, 640, 127, 16, cream, 'center');
+  }
+}
 
-  plate(ctx, 436, 20, 408, 95);
-  text(ctx, 'Emberfall Vale', 640, 63, 42, PAPER, 'center', 'Georgia', '700');
-  text(ctx, 'SURVIVE TO THE THIRD DAWN', 640, 94, 18, GOLD, 'center');
-
-  const atNight = world.phase === 'Night';
-  const status = atNight ? world.wolves.length + ' wolves' + (world.rain > .2 ? ' / Rain' : ' / Clear')
-    : world.phase === 'Dawn' ? world.survived + (world.survived === 1 ? ' night survived' : ' nights survived') : world.phase === 'Dusk' ? 'Wolves after dark' : 'Forage before dusk';
-  plate(ctx, 978, 20, 280, 105);
-  drawDial(ctx, 1018, 71, world.phase, world.time);
-  text(ctx, world.phase.toUpperCase() + ' ' + world.night + ' / 3', 1055, 66, 28);
-  text(ctx, status, 1055, 96, 19, world.rain > .2 ? '#b5d9fc' : GOLD);
-
-  drawInventory(ctx, player);
-  drawActions(ctx, world, player);
-  const liveEvent = world.eventUntil > world.time;
-  const message = liveEvent ? world.event : 'Hold click to gather or strike   /   P pause   /   M ' + (muted ? 'unmute' : 'mute');
-  plate(ctx, 372, 591, 536, 34, '#142125f4');
-  text(ctx, message, 640, 614, 17, liveEvent ? GOLD : PAPER, 'center');
+export function drawMenu(ctx, state) {
+  if (state.screen === 'play') return;
+  const copy = {
+    start: ['Emberfall Vale', 'Gather by sun. Keep watch by fire.', 'SPACE OR CLICK TO SET OUT'],
+    pause: ['A quiet moment', 'The clearing will be here when you return.', 'SPACE OR P TO RESUME'],
+    lost: ['The vale fell quiet', 'Dawns survived  ·  ' + state.world.survived + ' / 3', 'SPACE OR CLICK TO TRY AGAIN'],
+    won: ['The third dawn', 'You outlasted the storms and the pack.', 'SPACE OR CLICK TO PLAY AGAIN'],
+  }[state.screen];
+  ctx.fillStyle = '#14252a94';
+  ctx.fillRect(0, 0, 1280, 720);
+  panel(ctx, 347, 224, 586, 269, '#203432fa', '#ceaa73');
+  stroke(ctx, '#8e7754', 1, [[376, 269], [511, 269]]);
+  stroke(ctx, '#8e7754', 1, [[769, 269], [904, 269]]);
+  letter(ctx, 'SURVIVE THREE DAWNS', 640, 274, 15, brass, 'center');
+  letter(ctx, copy[0], 640, 342, 56, cream, 'center', 'serif');
+  letter(ctx, copy[1], 640, 384, 21, muted, 'center');
+  panel(ctx, 479, 418, 322, 49, '#70593d', '#d9af70');
+  letter(ctx, copy[2], 640, 448, 16, cream, 'center');
 }
