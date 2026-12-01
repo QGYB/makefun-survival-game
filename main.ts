@@ -1,12 +1,10 @@
 import { cpSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import {
-  buildDossier, DossierError, INDEX_HTML_MAX_BYTES, type DossierCaps,
-} from './vendor/makefun-game.ts';
+import { buildDossier, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
-const source = import.meta.dirname;
-const output = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
-const limits = {
+const project = import.meta.dirname;
+const destination = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
+const caps = {
   text_max_bytes: 160 * 1024,
   game_max_files: 993,
   game_max_bytes: 48 * 1024 * 1024,
@@ -14,88 +12,63 @@ const limits = {
   screenshots: { max: 4, max_bytes: 256 * 1024 },
 } satisfies DossierCaps;
 
-function gameRefusals(root: string) {
-  const problems: string[] = [];
+function scanGame(directory: string, prefix = ''): { count: number; bytes: number } {
   let count = 0;
   let bytes = 0;
-  function scan(folder: string, prefix: string) {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      const path = prefix + entry.name;
-      const location = join(folder, entry.name);
-      count += 1;
-      if (Buffer.byteLength(path) > limits.game_path_max_bytes) problems.push('game/' + path + ' exceeds the 1000-byte path cap');
-      if (entry.isDirectory()) scan(location, path + '/');
-      else if (entry.isFile()) bytes += lstatSync(location).size;
-      else problems.push('game/' + path + ' must be a plain file or directory');
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const relative = prefix + entry.name;
+    const path = join(directory, entry.name);
+    count++;
+    if (Buffer.byteLength(relative) > caps.game_path_max_bytes) throw Error('Game path too long: ' + relative);
+    if (entry.isDirectory()) {
+      const nested = scanGame(path, relative + '/');
+      count += nested.count;
+      bytes += nested.bytes;
+    } else if (entry.isFile()) {
+      bytes += lstatSync(path).size;
+    } else {
+      throw Error('Expected a plain file or directory: ' + relative);
     }
   }
-  try {
-    const directory = join(root, 'game');
-    if (!lstatSync(directory).isDirectory()) throw Error('game/ must be a plain directory');
-    scan(directory, '');
-    if (count > limits.game_max_files) problems.push('game/ contains ' + count + ' entries (max 993)');
-    if (bytes > limits.game_max_bytes) problems.push('game/ contains ' + bytes + ' bytes (max 48 MiB)');
-    const page = lstatSync(join(directory, 'index.html'));
-    if (!page.isFile() || page.size > INDEX_HTML_MAX_BYTES) problems.push('game/index.html must be a regular file of at most 1 MiB');
-  } catch (error) {
-    problems.push('Could not read the game tree or its entry page: ' + (error as Error).message);
-  }
-  return problems;
+  return { count, bytes };
 }
 
-function screenshotRefusals(root: string) {
-  const problems: string[] = [];
-  const directory = join(root, 'screenshots');
-  try {
-    if (!lstatSync(directory).isDirectory()) throw Error('screenshots/ must be a plain directory');
-    const names = readdirSync(directory).filter(name => !name.startsWith('.')).sort();
-    if (names.length < 3 || names.length > limits.screenshots.max) problems.push('screenshots/ contains ' + names.length + ' entries (expected 3 or 4)');
-    for (const name of names) {
-      const path = join(directory, name);
-      const info = lstatSync(path);
-      if (!info.isFile() || !/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) {
-        problems.push('Invalid screenshot file: ' + name);
-        continue;
-      }
-      if (info.size > limits.screenshots.max_bytes) {
-        problems.push(name + ' is ' + info.size + ' bytes (max 256 KiB)');
-        continue;
-      }
-      const magic = readFileSync(path).subarray(0, 8).toString('hex');
-      if (magic !== '89504e470d0a1a0a' && !magic.startsWith('ffd8ff')) problems.push(name + ' must contain PNG or JPEG data');
+function packageGame() {
+  const game = join(project, 'game');
+  const screenshots = join(project, 'screenshots');
+  for (const folder of [game, screenshots]) {
+    if (!lstatSync(folder).isDirectory()) throw Error('Expected a plain directory: ' + folder);
+  }
+  const page = lstatSync(join(game, 'index.html'));
+  const { count, bytes } = scanGame(game);
+  if (!page.isFile() || page.size > INDEX_HTML_MAX_BYTES) throw Error('Expected game/index.html within 1 MiB');
+  if (count > caps.game_max_files || bytes > caps.game_max_bytes) throw Error('Game tree exceeds contest limits');
+
+  const captures = readdirSync(screenshots).filter(name => !name.startsWith('.')).sort();
+  if (captures.length < 3 || captures.length > caps.screenshots.max) throw Error('Expected three or four captures');
+  for (const name of captures) {
+    const info = lstatSync(join(screenshots, name));
+    if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name) || !info.isFile() || info.size > caps.screenshots.max_bytes) {
+      throw Error('Invalid capture: ' + name);
     }
-  } catch (error) {
-    problems.push('Could not read screenshots/: ' + (error as Error).message);
+    const signature = readFileSync(join(screenshots, name)).subarray(0, 8).toString('hex');
+    if (signature !== '89504e470d0a1a0a' && !signature.startsWith('ffd8ff')) {
+      throw Error('Expected PNG or JPEG data: ' + name);
+    }
   }
-  return problems;
+
+  mkdirSync(join(destination, 'screenshots'), { recursive: true });
+  cpSync(game, join(destination, 'game'), { recursive: true });
+  for (const name of captures) cpSync(join(screenshots, name), join(destination, 'screenshots', name));
+
+  const dossier = buildDossier(destination, caps);
+  if (dossier.length > 1.5 * 1024 * 1024) throw Error('Dossier exceeds 1.5 MiB');
+  writeFileSync(join(destination, 'dossier.json'), dossier);
 }
 
-function refusalReport(problems: string[], error?: DossierError) {
-  const reasons = [...problems];
-  if (error) reasons.push(error.message);
-  console.error(['main.ts: dossier creation refused', ...reasons.map(reason => '  ' + reason)].join('\n'));
+try {
+  packageGame();
+} catch (error) {
+  console.error('Emberfall Vale packaging failed:', (error as Error).message);
   process.exitCode = 1;
 }
-
-function handIn() {
-  const problems = [...gameRefusals(source), ...screenshotRefusals(source)];
-  if (problems.length) return refusalReport(problems);
-  mkdirSync(output, { recursive: true });
-  for (const folder of ['game', 'screenshots']) {
-    const origin = join(source, folder);
-    cpSync(origin, join(output, folder), {
-      recursive: true,
-      filter: path => folder === 'game' || path === origin || !path.slice(origin.length + 1).startsWith('.'),
-    });
-  }
-  try {
-    const dossier = buildDossier(output, limits);
-    if (dossier.length > 1.5 * 1024 * 1024) return refusalReport(['dossier.json exceeds 1.5 MiB']);
-    writeFileSync(join(output, 'dossier.json'), dossier);
-  } catch (error) {
-    if (!(error instanceof DossierError)) throw error;
-    refusalReport([...gameRefusals(output), ...screenshotRefusals(output)], error);
-  }
-}
-
-handIn();

@@ -1,35 +1,47 @@
 # Emberfall Vale
-
 [![make.fun · best-survival-game-20261130-2200](https://make.fun/badge/best-survival-game-20261130-2200.svg)](https://make.fun/bounty/best-survival-game-20261130-2200)
 [![rank](https://make.fun/badge/best-survival-game-20261130-2200/QGYB/makefun-survival-game/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200)
 [![reward](https://make.fun/badge/best-survival-game-20261130-2200/QGYB/makefun-survival-game/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200)
 
-Survive three nights in a woodland clearing. Forage while you can see the treeline and save enough wood to keep the pack at bay after dark.
+Gather provisions in a mountain clearing and survive to the third dawn. At dusk, settle within reach of a fire or spend wood on a torch to keep the wolves back while you move.
 
-## Run it
+## Play locally
 
 ```sh
 python3 -m http.server 8080 --directory game
 ```
 
-Open [localhost:8080](http://localhost:8080) in a desktop browser.
+Open [the game](http://localhost:8080) in a desktop browser and press Space or click to start. All artwork and sound are produced by the local game code.
 
-- Use WASD or the arrow keys to move. Hold left click near a resource to gather it or near a wolf to strike.
-- Press **1** to eat berries, **2** to build a campfire, **3** to build a lean-to, or **4** to feed a nearby fire.
-- Press **P** to pause or **M** to mute.
+| Input | Action |
+| --- | --- |
+| WASD or arrow keys | Move |
+| Hold left click | Gather or strike within reach |
+| 1 | Eat a berry for 24 hunger and up to 8 health |
+| 2 | Build a campfire for 4 wood and 2 stone |
+| 3 | Build a lean-to for 6 wood and 3 stone |
+| 4 | Spend 1 wood to feed a nearby fire |
+| 5 | Spend 2 wood on a portable torch |
+| P or Esc | Pause or resume |
+| M | Toggle sound |
+| Space after the ending | Start a fresh run |
 
-## Survive the crossing
+## Field guide
 
-Each campfire costs 4 wood and 2 stone. Its light keeps wolves at the edge of the clearing, but rain burns through an exposed fire's fuel faster. Build a lean-to within the firelight for 6 wood and 3 stone to keep the fire dry. Standing beside the lean-to also slows hunger at night and lets you recover health while well fed. Berries restore hunger and a little health.
+- Gather from pines, rock piles and the red berry shrubs. A full circuit leaves enough material to build camp and reserve fuel.
+- A lit campfire holds wolves at the edge of its light. An exposed fire loses fuel faster in rain. Build a nearby lean-to to cover it.
+- A lean-to slows nighttime hunger while you stand nearby and heals you while you are well fed. Starvation drains health and low hunger slows movement.
+- The torch gives you a small moving refuge for a short time. Every torch costs enough wood to feed the campfire twice, so save it for an exposed crossing or a dash for supplies.
+- Wolves withdraw at dawn. Restock during daylight before the larger packs arrive on later nights.
 
-The third dawn ends the run. Press **Space** to try again after a win or loss.
+## Captures and local packaging
 
-The four browser captures replay gathering, the first attack, shelter construction, and dawn. Open the game with `?shot=day`, `?shot=night`, `?shot=craft`, or `?shot=dawn` to see those frames.
+The browser can replay the four capture routes through the regular game update loop. Use `?shot=day`, `?shot=night`, `?shot=craft` or `?shot=dawn` and a 1280 × 720 viewport. The night replay lights the portable torch while the pack closes in.
 
-## Build the dossier
+Use Node.js 22.18 or later. Point the packager at a fresh directory to copy the local game and captures and build the reproducible dossier.
 
 ```sh
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+MAKEFUN_OUTPUT_DIR="$(mktemp -d)" node main.ts
 ```
 
-Requires Node.js 22.18 or later. The game uses Canvas 2D and Web Audio with no external assets. See [LICENSE](LICENSE).
+The project is distributed under the [MIT license](LICENSE).
